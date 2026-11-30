@@ -1,5 +1,5 @@
 {
-  "source_commit": "aeffbf529c79704d46accc6cac0af561a10fc93c",
+  "source_commit": "f45e5b164f6f8524eb36ca1b04ac6cf639feaa17",
   "extracted_date": "2026-11-30",
   "timezone": "Africa/Lagos",
   "files": [
@@ -37,7 +37,7 @@
     },
     {
       "path": "api/_refund.ts",
-      "sha256": "c8653bb98a37843faeb84b86d37a13f8484d395244a8b8b877fda27613d6ed26"
+      "sha256": "52c20763ffaee837f14a4befc9caa9458b65325f9875ac854e0bc38ac4ec7cba"
     },
     {
       "path": "api/_settle.ts",
@@ -69,7 +69,7 @@
     },
     {
       "path": "api/match/settle.ts",
-      "sha256": "920fed619670bf1d4ff7d906f5284fdd2ff499c55c36b987ed586b82e5353a49"
+      "sha256": "41a8825fb29817c5725aa0ff9cf42a5a3c645793a898b3da7696f2be3d2ded2c"
     },
     {
       "path": "api/match/sponsor.ts",
@@ -334,6 +334,10 @@
     {
       "path": "supabase/migrations/20261126201639_economy_v6_points.sql",
       "sha256": "52ad5bb13469bf07ee3db6ee6eefdb3c9f99cce4e93f46f14e10ab6dba91d617"
+    },
+    {
+      "path": "supabase/migrations/20261130133341_payout_record_completion.sql",
+      "sha256": "50bdf3fc2c8b379903d65b4c6cf3b8406964df025deb43c48287e1999c74573e"
     },
     {
       "path": "supabase/schema.sql",

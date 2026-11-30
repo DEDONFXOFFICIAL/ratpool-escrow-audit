@@ -195,9 +195,11 @@ export async function sweepOwed(p: EscrowProgram, payer: PublicKey, until: numbe
   for (const m of paid) {
     if (Date.now() > until) break;
     const id = BigInt(m.id.toString());
-    const rows = await dbSelect<{ state: string; signature: string | null }>(`matches?id=eq.${id}&select=state,signature`);
+    const rows = await dbSelect<{ state: string; signature: string | null; payout_recorded_at: string | null }>(
+      `matches?id=eq.${id}&select=state,signature,payout_recorded_at`,
+    );
     if (rows === null) break;
-    if (rows[0]?.state !== "settled" || !rows[0].signature) continue;
+    if (rows[0]?.state !== "settled" || !rows[0].signature || !rows[0].payout_recorded_at) continue;
     try {
       await closeFinished(p, id, m, payer);
       console.log("[sweep] a paid match closed", { id: id.toString() });

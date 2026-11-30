@@ -5,7 +5,7 @@ import IDL_V3 from "../../src/chain/idl/ratpool_escrow.v3.idl.js";
 import { collectedPlayers, enumKey, guardPda, matchPda, ownedByEscrow, PROGRAM_ID, referralPda, toBn, TOKEN_PROGRAM_ID, type EscrowProgram } from "../../src/chain/escrow.js";
 import { requireFeeFunds, preflight, ata, authority, endpoint, entryUnits, HttpError, mint, parseId, parsePubkey, program } from "../_lib.js";
 import { PRICE_TIERS } from "../../src/state/types.js";
-import { DB_ENABLED, dbUpdate, dbUpsert, dbSelect, dbInsertMissing, dbRpc, usdc } from "../_db.js";
+import { DB_ENABLED, dbUpdate, dbUpsert, dbSelect, dbInsertMissing, dbRpc, dbPatchCount, usdc } from "../_db.js";
 import { closeFinished, refundAll } from "../_refund.js";
 import { paySigned, type Payout } from "../_settle.js";
 import { skullsForRank } from "../../src/state/skulls.js";
@@ -394,7 +394,12 @@ async function record(id: bigint, stakers: string[], ranking: string[], pay: Pay
   // written after the payout never goes away, so writing again never pairs
   // them, and waiting on it kept the match's rent from coming back (security
   // review, 2026-10-13). Logged instead, to be credited by hand.
-  const recorded = !DB_ENABLED || wrote.every(Boolean);
+  // Publish the completion marker only after the match, results and points
+  // are durable. The refund sweep uses it before closing a paid account.
+  const recorded = DB_ENABLED && wrote.every(Boolean) && await dbPatchCount(
+    `matches?id=eq.${id}&signature=eq.${encodeURIComponent(pay.signature)}&state=eq.settled&select=id`,
+    { payout_recorded_at: new Date().toISOString() },
+  ) === 1;
   if (!recorded) console.error("[settle] paid, but the record is incomplete; the room will write it again", { id: id.toString() });
   if (pay.unpaired) console.error("[settle] referral earnings left unrecorded: could not pair them with the podium", { id: id.toString(), signature: pay.signature });
 
