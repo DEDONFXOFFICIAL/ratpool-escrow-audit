@@ -1,5 +1,5 @@
 import { PublicKey, SystemProgram, Transaction, type Connection } from "@solana/web3.js";
-import { getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from "@solana/spl-token";
+import { getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID, unpackAccount } from "@solana/spl-token";
 import bs58 from "bs58";
 import type { MatchResult, PriceTier, RankedPlayer } from "@/state/types";
 import { setPlatformFee } from "@/state/types";
@@ -348,10 +348,10 @@ export class ChainEconomy implements EconomyService {
     id: bigint,
     admit?: { exp: number; sig: string } | null,
     tier?: PriceTier,
-  ): Promise<string> {
+  ): Promise<void> {
     if (action === "join" && !tier) throw new TxRefused("the pool entry is missing");
     const entry = tier ? toBaseUnits(tier.entry) : undefined;
-    const r = await post<SponsoredTx>("/api/match/sponsor", {
+    const r = await post<SponsoredTx | { noApprovalToRevoke: true }>("/api/match/sponsor", {
       id: id.toString(),
       player: this.owner.toBase58(),
       action,
@@ -361,13 +361,14 @@ export class ChainEconomy implements EconomyService {
       // A leave is signed by the wallet itself (walletRequest.ts).
       ...(action === "leave" ? { proof: await this.prove("leave", leaveDetail(id)) } : {}),
     });
+    if ("noApprovalToRevoke" in r) {
+      if (action !== "leave") throw new TxRefused("the pool approval was not prepared");
+      return;
+    }
     const tx = Transaction.from(Uint8Array.from(atob(r.tx), (c) => c.charCodeAt(0)));
     const want = { id, owner: this.owner, ownerAta: this.ata() };
     checkEscrowTx(tx, action === "join" ? { ...want, action, entry: entry! } : { ...want, action });
-    // This read gives an early explanation; the signed entry is also
-    // enforced by the program if the match changes after this read.
-    if (action === "join" && tier) await this.requireEntry(id, tier);
-    return this.send(tx, r);
+    await this.send(tx, r);
   }
 
   /** This request, signed by the wallet it names (no prompt): see walletRequest.ts. */
@@ -746,18 +747,19 @@ export class ChainEconomy implements EconomyService {
 
     // The entry on chain, not the reply's figure, before signing (outside
     // review, 2026-10-14), as stakeInto does.
+    await this.requireEntry(id, tier);
     await this.sponsored("join", id, null, tier);
     this.pending = { id, tier };
   }
 
   /** The match exists and its entry is the tier's; a new match may take a moment to show. */
-  private async requireEntry(id: bigint, tier: PriceTier): Promise<void> {
+  private async requireEntry(id: bigint, tier: PriceTier) {
     const program = escrowProgram(this.connection, this.wallet);
     for (let i = 0; i < 4; i++) {
       const m = await program.account.match.fetchNullable(matchPda(id)).catch(() => null);
       if (m) {
         if (BigInt(m.entry.toString()) !== toBaseUnits(tier.entry)) throw new TxRefused("the match's entry is not the pool's");
-        return;
+        return m;
       }
       await new Promise((r) => setTimeout(r, 800 * (i + 1)));
     }
@@ -790,23 +792,29 @@ export class ChainEconomy implements EconomyService {
    */
   async stakeInto(matchId: string, tier: PriceTier, admit?: { exp: number; sig: string } | null): Promise<void> {
     const id = BigInt(matchId);
-    if (this.pending && this.pending.id !== id) await this.leaveLobby();
-    // A remembered approval is not trusted on its own: a revoke that failed
-    // and an eviction since can leave it pointing at a seat that is gone.
-    const ata = this.ata();
-    if ((await this.connection.getAccountInfo(ata)) === null) {
-      throw new Error("You have no USDC in this wallet yet — claim some from the faucet first.");
-    }
+    if (this.pending && this.pending.id !== id) await this.unstake(this.pending.id.toString());
+    const match = await this.requireEntry(id, tier);
     // Approved already (a reload, a reconnect, or a send whose confirmation
     // was lost): the seat is held, and joining again would be refused.
-    const status = await this.statusIn(id).catch(() => "none" as const);
-    if (status === "joined" || status === "collected") {
+    const seat = match.players.find((player) => player.key.equals(this.owner));
+    const status = seat && enumKey<PlayerStatus>(seat.status);
+    if (status === "collected") {
       this.pending = { id, tier };
       return;
     }
-    // The approval is for whatever the match's entry is: the room must not
-    // be able to point a cheap pool's player at a dearer match (review R10).
-    await this.requireEntry(id, tier);
+    if (status === "joined") {
+      // A different pool may have replaced the SPL delegate while leaving
+      // this seat on chain. Verify the approval before counting it again.
+      const account = await this.connection.getAccountInfo(seat.tokenAccount, "confirmed");
+      if (account) {
+        const token = unpackAccount(seat.tokenAccount, account);
+        if (token.delegate?.equals(matchPda(id)) && token.delegatedAmount >= toBaseUnits(tier.entry)) {
+          this.pending = { id, tier };
+          return;
+        }
+      }
+      await this.unstake(matchId);
+    }
     try {
       await this.sponsored("join", id, admit, tier);
     } catch (e) {
@@ -846,10 +854,9 @@ export class ChainEconomy implements EconomyService {
    *  room if nobody else is in it. Free, by design. */
   async leaveLobby(): Promise<void> {
     const p = this.pending;
-    this.pending = null;
     if (!p) return;
     try {
-      await this.sponsored("leave", p.id);
+      await this.unstake(p.id.toString());
     } finally {
       // Whether or not the revoke went through, the server should reclaim the
       // room's rent; it checks the chain itself before doing anything.

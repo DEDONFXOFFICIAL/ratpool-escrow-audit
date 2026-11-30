@@ -60,7 +60,9 @@ export const POST = endpoint(async (body, req) => {
     await requireWalletProof(body, player, "leave", leaveDetail(id));
     const m = await program().account.match.fetchNullable(matchPda(id));
     const seated = m?.players.some((pl) => pl.key.equals(player) && enumKey(pl.status) === "joined");
-    if (!seated) throw new HttpError(409, "Not in this pool.");
+    // A room can evict the seat before the player's revoke request arrives.
+    // There is no leave transaction to sign once that seat is gone.
+    if (!m || !seated || enumKey(m.state) !== "open") return { noApprovalToRevoke: true };
     // Asked for before the first lands, every leave after it fails on chain
     // and still costs the sponsor its fee: counted per wallet (only the
     // wallet itself gets this far, so nobody can spend another's) and
