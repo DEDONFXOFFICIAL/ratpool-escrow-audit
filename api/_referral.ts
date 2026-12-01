@@ -3,6 +3,7 @@ import { PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
 import { checkSignedFor, connection, HttpError, ipKey, parsePubkey, program, requireFeeFunds, signedBy, sponsor } from "./_lib.js";
 import { DB_ENABLED, dbInsertNew, dbPatch, dbSelect, withinLimit, withinSharedLimit } from "./_db.js";
 import { configPda, guardPda, ownedByEscrow, referralPda } from "../src/chain/escrow.js";
+import { signSponsoredTransaction } from "./_sponsorBudget.js";
 
 /**
  * POST /api/profile with a referral message  →  see below  (routed by
@@ -77,13 +78,21 @@ export async function referralMessage(body: Record<string, unknown>, req?: Reque
   if (!(await withinLimit(`ref:ip:${ipKey(req!)}`, 1200, 3600)) || !(await withinLimit(`ref:w:${w}`, 300, 3600))) {
     throw new HttpError(429, "Too many requests. Try again later.");
   }
-  if (lines[0] === "RatPool referral") return withRecord(w, await myReferral(w, req));
+  if (lines[0] === "RatPool referral") {
+    const page = field("offset");
+    const offset = page === null ? undefined : Number(page);
+    if (page !== null && (!/^\d+$/.test(page) || !Number.isSafeInteger(offset))) {
+      throw new HttpError(400, "Couldn't load more invites.");
+    }
+    const info = await myReferral(w, req, offset);
+    return offset ? info : withRecord(w, info);
+  }
   if (lines[0] === "RatPool referral claim") return withRecord(w, await claim(w, field("code"), req));
   throw new HttpError(400, "not a referral message");
 }
 
 /** The player's code, made the first time they ask, and who has used it. */
-async function myReferral(w: string, req?: Request) {
+async function myReferral(w: string, req?: Request, offset?: number) {
   const codeOf = async () => (await dbSelect<{ code: string }>(`referral_codes?wallet=eq.${w}&select=code`))?.[0]?.code ?? null;
   let code = await codeOf();
   // A new code is a row kept for good, and wallets cost nothing: counted per
@@ -107,8 +116,9 @@ async function myReferral(w: string, req?: Request) {
   const totals = await dbSelect<{ earned: number; joined: number; invited: number }>(
     `referral_board?wallet=eq.${w}&select=earned,joined,invited&limit=1`,
   );
+  const pageSize = 10;
   const rows = await dbSelect<{ referred_wallet: string; created_at: string; verified_at: string | null }>(
-    `referrals?referrer_wallet=eq.${w}&select=referred_wallet,created_at,verified_at&order=created_at.desc&limit=10`,
+    `referrals?referrer_wallet=eq.${w}&select=referred_wallet,created_at,verified_at&order=created_at.desc,referred_wallet.asc&limit=${offset === undefined ? pageSize : pageSize + 1}&offset=${offset ?? 0}`,
   );
   if (!rows || !totals) throw busy();
   // What their invites have earned them (api/match/settle.ts writes it).
@@ -123,7 +133,7 @@ async function myReferral(w: string, req?: Request) {
   const points = Number(pointRows[0]?.points ?? 0);
   const earned = +Number(totals[0]?.earned ?? 0).toFixed(6);
   // The last few, by the name of their rat where they have one.
-  const recent = rows;
+  const recent = rows.slice(0, pageSize);
   const names = recent.length
     ? await dbSelect<{ wallet: string; name: string }>(
         `profiles?wallet=in.(${recent.map((r) => r.referred_wallet).join(",")})&select=wallet,name`,
@@ -136,6 +146,7 @@ async function myReferral(w: string, req?: Request) {
     verified: Number(totals[0]?.joined ?? 0),
     earned,
     points,
+    ...(offset !== undefined && { nextOffset: rows.length > pageSize ? offset + pageSize : null }),
     // Each payout on its own, for the player's history.
     rewards: earnedRows.map((r, i) => ({
       id: `${r.match_id}:${i}`,
@@ -241,7 +252,7 @@ async function withRecord<T extends object>(
       .instruction();
     const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash("confirmed");
     const tx = new Transaction({ feePayer: payer.publicKey, blockhash, lastValidBlockHeight }).add(ix);
-    tx.partialSign(payer);
+    await signSponsoredTransaction(conn, tx, payer);
     return { ...answer, record: { tx: tx.serialize({ requireAllSignatures: false }).toString("base64"), referrer, blockhash, lastValidBlockHeight } };
   } catch (e) {
     console.warn("[referral] no on-chain record offered:", (e as Error).message);

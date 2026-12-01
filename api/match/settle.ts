@@ -3,13 +3,14 @@ import { BorshCoder, EventParser, type Idl } from "@anchor-lang/core";
 import IDL_V5 from "../../src/chain/idl/ratpool_escrow.v5.idl.js";
 import IDL_V3 from "../../src/chain/idl/ratpool_escrow.v3.idl.js";
 import { collectedPlayers, enumKey, guardPda, matchPda, ownedByEscrow, PROGRAM_ID, referralPda, toBn, TOKEN_PROGRAM_ID, type EscrowProgram } from "../../src/chain/escrow.js";
-import { requireFeeFunds, preflight, ata, authority, endpoint, entryUnits, HttpError, mint, parseId, parsePubkey, program } from "../_lib.js";
+import { preflight, ata, authority, endpoint, entryUnits, HttpError, mint, parseId, parsePubkey, program } from "../_lib.js";
 import { PRICE_TIERS } from "../../src/state/types.js";
 import { DB_ENABLED, dbUpdate, dbUpsert, dbSelect, dbInsertMissing, dbRpc, dbPatchCount, usdc } from "../_db.js";
 import { closeFinished, refundAll } from "../_refund.js";
 import { paySigned, type Payout } from "../_settle.js";
 import { skullsForRank } from "../../src/state/skulls.js";
 import { COUNTDOWN_SECONDS, matchSecondsFor } from "../../src/arena/shared.js";
+import { signSponsoredTransaction } from "../_sponsorBudget.js";
 
 /**
  * How much earlier than the clock allows a payout may still come: the chain's
@@ -82,7 +83,6 @@ export const POST = endpoint(async (body) => {
   }
 
   const auth = authority().publicKey;
-  await requireFeeFunds(p.provider.connection, auth);
   // Past the refund deadline the program refuses a payout (escrow v2, C01):
   // the stakes go back instead, all of them, and the room stops asking.
   if (Number(m!.refundAfter) !== 0 && Date.now() / 1000 >= Number(m!.refundAfter)) {
@@ -143,8 +143,10 @@ async function sendClose(p: EscrowProgram, id: bigint, feeWallet: PublicKey): Pr
       .accountsPartial({ authority: auth.publicKey, mint: mint(), feeAta: ata(feeWallet), tokenProgram: TOKEN_PROGRAM_ID })
       .transaction();
     tx.feePayer = auth.publicKey;
-    tx.recentBlockhash = (await conn.getLatestBlockhash("confirmed")).blockhash;
-    tx.sign(auth);
+    const latest = await conn.getLatestBlockhash("confirmed");
+    tx.recentBlockhash = latest.blockhash;
+    tx.lastValidBlockHeight = latest.lastValidBlockHeight;
+    await signSponsoredTransaction(conn, tx, auth);
     await conn.sendRawTransaction(tx.serialize());
   } catch {
     /* rent only */

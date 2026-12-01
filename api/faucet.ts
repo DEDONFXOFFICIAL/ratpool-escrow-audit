@@ -1,7 +1,9 @@
-import { getAccount, getOrCreateAssociatedTokenAccount, mintTo } from "@solana/spl-token";
+import { getAccount, createAssociatedTokenAccountIdempotentInstruction, createMintToInstruction } from "@solana/spl-token";
+import { Transaction } from "@solana/web3.js";
 import { withinLimit, withinSharedLimit } from "./_db.js";
 import { requireFeeFunds, preflight, ata, authority, connection, endpoint, faucetAuthority, HttpError, ipKey, mint, parsePubkey, requireWalletProof, USDC_DECIMALS } from "./_lib.js";
 import { FAUCET_DETAIL } from "../src/chain/walletRequest.js";
+import { signSponsoredTransaction } from "./_sponsorBudget.js";
 import { FAUCET_CLAIM as CLAIM, FAUCET_REFILL_BELOW as REFILL_BELOW } from "../src/chain/faucetRules.js";
 
 /**
@@ -54,14 +56,28 @@ export const POST = endpoint(async (body, req) => {
 
   // The authority pays the rent for a first-time token account; the faucet
   // key only mints.
-  const account = await getOrCreateAssociatedTokenAccount(conn, authority(), m, wallet);
-  const held = Number(account.amount) / 10 ** USDC_DECIMALS;
+  const address = ata(wallet);
+  const account = await getAccount(conn, address).catch(() => null);
+  if (account && (!account.owner.equals(wallet) || account.isFrozen)) throw new HttpError(400, "This wallet's USDC account can't take a claim.");
+  const held = Number(account?.amount ?? 0n) / 10 ** USDC_DECIMALS;
   if (held >= REFILL_BELOW) {
     throw new HttpError(429, `You still have ${held.toFixed(2)} test USDC — stake some first`);
   }
 
   const units = BigInt(CLAIM * 10 ** USDC_DECIMALS);
-  const signature = await mintTo(conn, authority(), m, account.address, faucetAuthority(), units);
+  const payer = authority();
+  const minter = faucetAuthority();
+  const latest = await conn.getLatestBlockhash("confirmed");
+  const tx = new Transaction({ feePayer: payer.publicKey, ...latest }).add(
+    createAssociatedTokenAccountIdempotentInstruction(payer.publicKey, address, wallet, m),
+    createMintToInstruction(m, address, minter.publicKey, units),
+  );
+  // Both instructions are atomic, with their rent and fee reserved together.
+  await signSponsoredTransaction(conn, tx, payer);
+  tx.partialSign(minter);
+  const signature = await conn.sendRawTransaction(tx.serialize());
+  const result = await conn.confirmTransaction({ signature, ...latest }, "confirmed");
+  if (result.value.err) throw new HttpError(503, "The claim did not complete. Try again shortly.");
   return { signature, balance: held + CLAIM };
 });
 

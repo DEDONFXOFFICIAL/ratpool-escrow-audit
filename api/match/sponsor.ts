@@ -5,6 +5,7 @@ import { withinLimit } from "../_db.js";
 import { enumKey, matchPda, toBn, TOKEN_PROGRAM_ID } from "../../src/chain/escrow.js";
 import { requireFeeFunds, preflight, admitted, ata, connection, endpoint, HttpError, ipKey, parseId, parsePubkey, program, requireOutsideWallet, requireWalletProof, sponsor } from "../_lib.js";
 import { leaveDetail } from "../../src/chain/walletRequest.js";
+import { signSponsoredTransaction } from "../_sponsorBudget.js";
 
 /**
  * POST /api/match/sponsor  { id, player, action: "join" | "leave", admitExp?, admitSig?, proof? }
@@ -121,7 +122,7 @@ export const POST = endpoint(async (body, req) => {
 
   const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash("confirmed");
   const tx = new Transaction({ feePayer: payer.publicKey, blockhash, lastValidBlockHeight }).add(ix);
-  tx.partialSign(payer);
+  await signSponsoredTransaction(conn, tx, payer);
   return {
     tx: tx.serialize({ requireAllSignatures: false }).toString("base64"),
     blockhash,

@@ -96,8 +96,8 @@ separate fallback behavior in `api/_db.ts`.
 - The upgrade authority is a single offline key on devnet; a multisig will
   hold it before mainnet.
 - The test USDC mint's authorities are the platform's (devnet only).
-- Shared SOL spending reservations remain a separate draft change and are not
-  active in this released snapshot. Request limits and balance checks are not
+- Devnet uses shared SOL spending reservations. Paid pools set aside SOL for
+  payouts and refunds before collecting stakes. Request limits and balance checks are not
   a global reservation ledger. Independent audit and mainnet release controls
   remain outstanding.
 - The game server's match logic, its player sign-in and its cheat detection

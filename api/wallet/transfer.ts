@@ -10,6 +10,7 @@ import {
 import { TOKEN_PROGRAM_ID } from "../../src/chain/escrow.js";
 import { requireFeeFunds, preflight, ata, authority, connection, endpoint, HttpError, ipKey, mint, onlySol, parsePubkey, requireOutsideWallet, requireWalletProof, USDC_DECIMALS } from "../_lib.js";
 import { sendDetail } from "../../src/chain/walletRequest.js";
+import { signSponsoredTransaction } from "../_sponsorBudget.js";
 
 /**
  * POST /api/wallet/transfer  { from, to, amount, proof }
@@ -117,7 +118,7 @@ export const POST = endpoint(async (body, req) => {
     tx.add(createAssociatedTokenAccountIdempotentInstruction(auth.publicKey, destination, to, m, TOKEN_PROGRAM_ID));
   }
   tx.add(createTransferCheckedInstruction(source, m, destination, from, units, USDC_DECIMALS, [], TOKEN_PROGRAM_ID));
-  tx.partialSign(auth);
+  await signSponsoredTransaction(conn, tx, auth);
   return {
     tx: tx.serialize({ requireAllSignatures: false }).toString("base64"),
     blockhash,

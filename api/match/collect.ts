@@ -5,6 +5,7 @@ import { collectedPlayers, enumKey, matchPda, toBn, TOKEN_PROGRAM_ID, type Playe
 import { requireFeeFunds, preflight, authority, endpoint, HttpError, mint, parseId, parsePubkey, program } from "../_lib.js";
 import { dbUpdate, usdc } from "../_db.js";
 import { closeFinished, refundAll } from "../_refund.js";
+import { fundMatchRecovery } from "../_sponsorBudget.js";
 
 /** Player token accounts per collect transaction — well under the size limit. */
 const BATCH = 10; // the size-built program (program/Cargo.toml) spends a little more compute per transfer
@@ -37,8 +38,9 @@ export const POST = endpoint(async (body) => {
   const matchKey = matchPda(id);
   // Asked together: the players are waiting on the lock (owner, 2026-10-18:
   // "it's supposed to be as instant as" the payout).
-  const [, first] = await Promise.all([requireFeeFunds(p.provider.connection, auth), p.account.match.fetch(matchKey)]);
-  let m = first;
+  const [, first] = await Promise.all([requireFeeFunds(p.provider.connection, auth), p.account.match.fetchAndContext(matchKey, "confirmed")]);
+  let m = first.data;
+  if (!m) throw new HttpError(409, "match is not open");
   if (enumKey(m.state) !== "open") throw new HttpError(409, "match is not open");
   // The room's minimum (six for a pool) when it names one, never below the
   // one the match was created with (pinned on chain, escrow v2).
@@ -101,6 +103,10 @@ export const POST = endpoint(async (body) => {
       moved: false,
       short: shortOf(payable),
     };
+  }
+
+  if (already + payable.length >= minimum) {
+    await fundMatchRecovery(p.provider.connection, auth, matchKey, first.context.slot, m.players.length, m.winnerCount);
   }
 
   // Everyone in one batch with nothing taken before: the start rides in the

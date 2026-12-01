@@ -1,12 +1,12 @@
 import { createHash, createPublicKey, randomBytes, verify } from "node:crypto";
 import { Connection, Keypair, PublicKey, SystemProgram } from "@solana/web3.js";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
-import { Wallet } from "@anchor-lang/core";
 import { escrowProgram, TOKEN_PROGRAM_ID, type EscrowProgram } from "../src/chain/escrow.js";
 import { PRICE_TIERS, type PriceTier } from "../src/state/types.js";
 import { consumeNonce } from "./_db.js";
 import { SIGNED_SITE, readWalletRequest, type WalletAction } from "../src/chain/walletRequest.js";
 import { clientIp } from "./_ip.js";
+import { BudgetWallet, SponsorBudgetError } from "./_sponsorBudget.js";
 
 /**
  * What every function under /api shares: the keys, the connection, the
@@ -156,7 +156,8 @@ export function mint(): PublicKey {
 }
 
 export function program(): EscrowProgram {
-  return escrowProgram(connection(), new Wallet(authority()));
+  const conn = connection();
+  return escrowProgram(conn, new BudgetWallet(authority(), conn));
 }
 
 export function ata(owner: PublicKey): PublicKey {
@@ -418,6 +419,7 @@ export function endpoint(
       return json(await fn(body, req));
     } catch (e) {
       if (e instanceof HttpError) return json({ ...e.extra, error: e.message }, e.status);
+      if (e instanceof SponsorBudgetError) return json({ error: e.message }, 503);
       const msg = (e as Error)?.message ?? String(e);
       const ref = randomBytes(4).toString("hex");
       console.error(`[api] ${ref}`, msg, (e as Error)?.stack);

@@ -4,6 +4,7 @@ import bs58 from "bs58";
 import { collectedPlayers, enumKey, IDL, PROGRAM_ID, toBn, TOKEN_PROGRAM_ID, type EscrowProgram, type MatchAccount } from "../src/chain/escrow.js";
 import { ata, mint, onlySol, requireFeeFunds } from "./_lib.js";
 import { dbSelect, dbUpdate, withinLimit, withinSharedLimit } from "./_db.js";
+import { hasMatchRecovery, reconcileClosedMatches } from "./_sponsorBudget.js";
 
 /**
  * Every collected stake in a match back to its player.
@@ -19,6 +20,7 @@ export async function refundAll(p: EscrowProgram, id: bigint, m: MatchAccount, p
   // reported, so the caller's retry comes back for exactly that. Past
   // `until`, the rest is left for that retry rather than cut off mid-call.
   const failed: string[] = [];
+  const funded = await hasMatchRecovery(payer, id);
   for (const k of collectedPlayers(m)) {
     if (Date.now() > until) {
       failed.push(k.toBase58());
@@ -37,7 +39,7 @@ export async function refundAll(p: EscrowProgram, id: bigint, m: MatchAccount, p
       // account its owner handed to someone else, and that refund would never
       // land (review of escrow v4).
       const missing = !info || onlySol(info);
-      if (missing) {
+      if (missing && !funded) {
         const rent = await getMinimumBalanceForRentExemptAccount(conn);
         await requireFeeFunds(conn, payer, 10_000_000 + rent + 20_000);
         // Only a player who closed their own account with outside tools needs
@@ -111,6 +113,11 @@ export interface SweepResult {
  */
 export async function sweepOwed(p: EscrowProgram, payer: PublicKey, until: number): Promise<SweepResult> {
   const conn = p.provider.connection;
+  try {
+    await reconcileClosedMatches(conn, payer);
+  } catch (error) {
+    console.error("[sweep] match fee holds not reconciled", { error: (error as Error).message });
+  }
   const accounts = [...await conn.getProgramAccounts(PROGRAM_ID, {
     commitment: "confirmed",
     filters: [{ memcmp: { offset: 0, bytes: MATCH_DISCRIMINATOR } }],

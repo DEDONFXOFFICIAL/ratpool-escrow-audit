@@ -1,6 +1,6 @@
 {
-  "source_commit": "f45e5b164f6f8524eb36ca1b04ac6cf639feaa17",
-  "extracted_date": "2026-11-30",
+  "source_commit": "ab928c4e1267a1645766fde1d614de1f183e60bc",
+  "extracted_date": "2026-12-01",
   "timezone": "Africa/Lagos",
   "files": [
     {
@@ -25,7 +25,7 @@
     },
     {
       "path": "api/_lib.ts",
-      "sha256": "19ff9d8b85ad330a6ac2d760ece23e462b0f98fc111f2a53e38a650de01cace4"
+      "sha256": "caff3ff605559737ed3ab61388bfdd01cdd30157186b2e4d860ef2ca1472d179"
     },
     {
       "path": "api/_maintenance.ts",
@@ -33,15 +33,19 @@
     },
     {
       "path": "api/_referral.ts",
-      "sha256": "7ea178cb7134d0c76495537adc0d9189b1090c1316d8cf827662b40c2da87231"
+      "sha256": "f84621e563d5f3936a2e2240152467b91b7c6cd0034848df5391087d69c7d4e6"
     },
     {
       "path": "api/_refund.ts",
-      "sha256": "52c20763ffaee837f14a4befc9caa9458b65325f9875ac854e0bc38ac4ec7cba"
+      "sha256": "57c0fdb261c592f76e4adb75a9b17bb2e343b6df932c71d0838e951981b794dc"
     },
     {
       "path": "api/_settle.ts",
-      "sha256": "4311368d5573d13293e9023d9f460562be20c63bdc54d3e896e363ba8b3f756b"
+      "sha256": "3ff9fe73e50f8d43776fa129d7ef8c3d06ea709dca2d4f7da9439e7cc76a95d9"
+    },
+    {
+      "path": "api/_sponsorBudget.ts",
+      "sha256": "27134a8e8ff4a1e8b1eb74125c089985e9dc4fdbbd5770e22d0e0dab1065d0b2"
     },
     {
       "path": "api/app-auth.ts",
@@ -49,15 +53,15 @@
     },
     {
       "path": "api/faucet.ts",
-      "sha256": "d03a933b671a4104a7d2a37efa4891872382136d1f1098e56a874362d6f6deda"
+      "sha256": "be1561a1f9404074da75447d95d11f5f36cc6ce81c7b33a0386ddd379395a37f"
     },
     {
       "path": "api/match/abandon.ts",
-      "sha256": "860d3c3d06cc54d5f78f5b2dba63f1a7bb222665794c8a65662dc665b1dd49ea"
+      "sha256": "ceedff72cfc96c341b31f8ad4c7b5fb83c685b925325a452614ce0f508583c63"
     },
     {
       "path": "api/match/collect.ts",
-      "sha256": "883a241c9a26c4b80fe36c6597285fbb1da3b89febfd92e86d9ff23455340540"
+      "sha256": "b3dba1685229d620e6a2ca4c3cade520331bb523ade626d3c0b4a3c948cfdbaf"
     },
     {
       "path": "api/match/flag.ts",
@@ -69,11 +73,11 @@
     },
     {
       "path": "api/match/settle.ts",
-      "sha256": "41a8825fb29817c5725aa0ff9cf42a5a3c645793a898b3da7696f2be3d2ded2c"
+      "sha256": "c25a789f1a5677936869d7895a7eb1b53fe54c1f7691d1ace2f7e6309155f278"
     },
     {
       "path": "api/match/sponsor.ts",
-      "sha256": "75cbc66a7d5937b095e2e134cae12889240379ea0115fdca516fc2366fbd259d"
+      "sha256": "10452f257484c50b3ef0f644212d28b66e32fe315bf5fcf5f77f8e397824c5aa"
     },
     {
       "path": "api/match/status.ts",
@@ -85,7 +89,7 @@
     },
     {
       "path": "api/store/buy.ts",
-      "sha256": "11290d1246e5073c5ff2e725f3e1685d7ff8c39181bd95852f02b70c4440e6eb"
+      "sha256": "81b435dc2c6e7b6bacc4c41c3bf63a7cdc58f3414d1ffbf36692af9118bc4ab9"
     },
     {
       "path": "api/tsconfig.json",
@@ -93,7 +97,7 @@
     },
     {
       "path": "api/wallet/transfer.ts",
-      "sha256": "eacf7a5545a619006f0b767a6fb9c79fe79b05d15083819fcec3a885cbab060f"
+      "sha256": "84a45eb6ea101feb195fb942aec3da5e9e38d0613eb8f2494a8fa7cdf2650e67"
     },
     {
       "path": "LICENSE",
@@ -101,7 +105,7 @@
     },
     {
       "path": "package.json",
-      "sha256": "291f1c179d515fdb02df1d92d907ad4b465450969843a04da5d33e39c3f0f27f"
+      "sha256": "fd0fc960a90a5f06632bd91618ce93b1bf5bbeca51bacb346a5ff9f94a501d99"
     },
     {
       "path": "pnpm-lock.yaml",
@@ -229,7 +233,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "11d370c56e91a46f246203417d3d83e1a374a9ea7ce6336a0e47f75952f611d4"
+      "sha256": "ac2a179699efa7a28cf0d4cfdcff1aa37f57969a2960a6be8a4dd49d220747d3"
     },
     {
       "path": "scripts/refund-expired.mjs",
@@ -237,7 +241,7 @@
     },
     {
       "path": "scripts/test-economy-v6-sql.mjs",
-      "sha256": "3aff85b2de3dc495f4330b94d061ddac0dfc0876513800c9b5e078a8e78d75a6"
+      "sha256": "46d7f6c5b423a8fc3148a64faad82729eeb7dd17fe749ae06a7bee0b58fca86d"
     },
     {
       "path": "scripts/test-refund-layout.mjs",
@@ -257,7 +261,7 @@
     },
     {
       "path": "src/chain/db.ts",
-      "sha256": "af3c66751df3348dd33deb437db7e8976ae7a0d153c1471a0dfc681af2758676"
+      "sha256": "cb83c8c4416f1e2ad984d3fc089e5fd2106671869697bdb2d2a6f0b73d2cefb1"
     },
     {
       "path": "src/chain/escrow.ts",
@@ -328,6 +332,10 @@
       "sha256": "ac73bdb5f7e88d565bfcca1c925f23e7b240f40916389541820459532e4a1409"
     },
     {
+      "path": "supabase/2026-11-24-sponsor-budget.sql",
+      "sha256": "26f2abf419be7de02627ef1147a3fe5f83e73bfe14c75d20ae1adcfe6efb3cca"
+    },
+    {
       "path": "supabase/2026-11-25-free-play-leaderboard.sql",
       "sha256": "ef32c30508b13bb97d2091f77e4118508257dc1790d0af198d44aa35690d2ffd"
     },
@@ -338,6 +346,14 @@
     {
       "path": "supabase/migrations/20261130133341_payout_record_completion.sql",
       "sha256": "50bdf3fc2c8b379903d65b4c6cf3b8406964df025deb43c48287e1999c74573e"
+    },
+    {
+      "path": "supabase/migrations/20261130174247_sponsor_match_reserves.sql",
+      "sha256": "46f5f788fb9575750cb6d93d88549c58a9e91efc8247cd37fca96cb24707f8d7"
+    },
+    {
+      "path": "supabase/migrations/20261130182044_referral_credit_requires_profiles.sql",
+      "sha256": "feeafd049844fb5a7f592c49857212b60f7efafa33c7989b143c8a52165a49f4"
     },
     {
       "path": "supabase/schema.sql",

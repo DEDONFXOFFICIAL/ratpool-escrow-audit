@@ -37,6 +37,7 @@ const finish = (id, rank = 1, version = 2, wallet = 'human', network = 'devnet')
 const age = (id) => run(`update public.free_play_sessions set started_at=clock_timestamp()-interval '601 seconds' where id='${id}';`);
 call('start_free_play_session', `'devnet','human','${legacy}'`); age(legacy);
 run(readFileSync('supabase/migrations/20261126201639_economy_v6_points.sql', 'utf8'));
+run(readFileSync('supabase/migrations/20261130182044_referral_credit_requires_profiles.sql', 'utf8'));
 assert.equal(finish(legacy, 2, 1).awarded, 30);
 assert.equal(run('select count(*) from public.referral_points_ledger;'), '0');
 const table = [50,45,40,30,25,20,15];
@@ -71,4 +72,9 @@ for (const role of ['anon','authenticated']) {
   }
   assert.equal(run(`set role ${role}; select points from public.referral_points_leaderboard where wallet='parent';`).split('\n').at(-1), '60');
 }
-console.log('PASS: actual PostgreSQL v6 migration, 40 placement awards, legacy session preservation, ownership/version/timer checks, concurrent exactly-once referrals, invite timing and public/private grants.');
+run("insert into public.referrals(referred_wallet,referrer_wallet,code,created_at,verified_at) values ('removed-profile','parent','TEST',now()-interval '2 days',now()-interval '2 days');");
+const mixed = "'devnet','Ctu4Q9hJKUksKZ9mXrydtua2LcuvmM8Wt34Xc6VK1wmj','confirmed-match:456',array['removed-profile','human'],now()";
+assert.deepEqual(call('credit_paid_referral_points', mixed), { ok: true, credited: 20 });
+assert.deepEqual(call('credit_paid_referral_points', mixed), { ok: true, credited: 0 });
+assert.equal(run("select count(*) from public.referral_points_ledger where referred_wallet='removed-profile';"), '0');
+console.log('PASS: actual PostgreSQL v6 migration, 40 placement awards, legacy session preservation, concurrent exactly-once referrals, missing profiles, invite timing and public/private grants.');

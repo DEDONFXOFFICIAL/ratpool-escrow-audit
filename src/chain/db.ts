@@ -327,7 +327,8 @@ export interface InviteInfo {
   points?: number;
   /** Each referral payout, newest first. */
   rewards?: { id: string; amount: number; at: string }[];
-  recent:{ name: string; at: string; verified: boolean }[];
+  recent: { name: string; at: string; verified: boolean }[];
+  nextOffset?: number | null;
   /** This player's own invite, to record on chain (InviteRecord). */
   record?: InviteRecord;
 }
@@ -359,11 +360,9 @@ async function postSigned<T>(message: string, signMessage: SignMessage): Promise
 }
 
 /** This player's invite code (made the first time) and who has used it. */
-export function fetchInvite(wallet: PublicKey, signMessage: SignMessage): Promise<InviteInfo> {
-  const message = ["RatPool referral", ...signedForLines(CLUSTER), `wallet: ${wallet.toBase58()}`, `issued: ${new Date().toISOString()}`].join(
-    "\n",
-  );
-  return postSigned<InviteInfo>(message, signMessage);
+export function fetchInvite(wallet: PublicKey, signMessage: SignMessage, offset = 0): Promise<InviteInfo> {
+  const lines = ["RatPool referral", ...signedForLines(CLUSTER), `wallet: ${wallet.toBase58()}`, `issued: ${new Date().toISOString()}`, `offset: ${offset}`];
+  return postSigned<InviteInfo>(lines.join("\n"), signMessage);
 }
 
 /** A transaction recording this player's invite on chain, offered by the site when it is not recorded yet. */

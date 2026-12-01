@@ -10,6 +10,7 @@ import { TOKEN_PROGRAM_ID } from "../../src/chain/escrow.js";
 import { requireFeeFunds, preflight, ata, authority, connection, endpoint, HttpError, ipKey, mint, parsePubkey, program, requireOutsideWallet, requireWalletProof, USDC_DECIMALS } from "../_lib.js";
 import { buyDetail } from "../../src/chain/walletRequest.js";
 import { configPda } from "../../src/chain/escrow.js";
+import { signSponsoredTransaction } from "../_sponsorBudget.js";
 
 /**
  * POST /api/store/buy  { from, item | amount, proof }
@@ -118,7 +119,7 @@ export const POST = endpoint(async (body, req) => {
     .add(createAssociatedTokenAccountIdempotentInstruction(auth.publicKey, destination, treasury, m, TOKEN_PROGRAM_ID))
     .add(createTransferCheckedInstruction(source, m, destination, from, units, USDC_DECIMALS, [], TOKEN_PROGRAM_ID));
   if (item) tx.add(new TransactionInstruction({ keys: [], programId: MEMO_PROGRAM, data: Buffer.from(purchaseMemo(item), "utf8") }));
-  tx.partialSign(auth);
+  await signSponsoredTransaction(conn, tx, auth);
   return {
     tx: tx.serialize({ requireAllSignatures: false }).toString("base64"),
     blockhash,

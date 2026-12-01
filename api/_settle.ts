@@ -11,6 +11,7 @@ import {
 } from "../src/chain/escrow.js";
 import { ata, authority, HttpError, mint, onlySol, ROOM_KEY, signedBytesByRoom } from "./_lib.js";
 import { withinLimit } from "./_db.js";
+import { signSponsoredTransaction } from "./_sponsorBudget.js";
 
 /** Current service transport is tested for seven winners in a legacy transaction. */
 export const SUPPORTED_WINNERS = 7;
@@ -116,7 +117,12 @@ export async function paySigned(p: EscrowProgram, id: bigint, m: MatchAccount, s
   // Made first, in their own transactions: with them the payout would not
   // fit one.
   for (let i = 0; i < creates.length; i += 3) {
-    await p.provider.sendAndConfirm!(new Transaction().add(...creates.slice(i, i + 3)));
+    const latest = await conn.getLatestBlockhash("confirmed");
+    const tx = new Transaction({ feePayer: auth.publicKey, ...latest }).add(...creates.slice(i, i + 3));
+    await signSponsoredTransaction(conn, tx, auth, "payout-accounts", id);
+    const prepared = await conn.sendRawTransaction(tx.serialize());
+    const confirmation = await conn.confirmTransaction({ signature: prepared, ...latest }, "confirmed");
+    if (confirmation.value.err) throw new HttpError(503, "Payout accounts could not be prepared. Try again shortly.");
   }
 
   // The room's signature, checked by the precompile straight before the payout.
